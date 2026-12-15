@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-2023
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.soapdetergentplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-2023")
+  (:iri-base "https://itonami.cloud/ns/soap-detergent-plant-operations#")
+
+  (class :soap-detergent-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/batchCode :soap-detergent-plant-operations/productType :soap-detergent-plant-operations/weightKg :soap-detergent-plant-operations/offSpecRate :soap-detergent-plant-operations/fragranceAllergenFlags :soap-detergent-plant-operations/startedAt])
+    (:invariant "A saponification phase must complete before any mixing phase begins on the same batch.")
+    (:meaning "governed-state-transition"))
+
+  (class :soap-detergent-plant-operations/ManufacturingEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/equipmentId :soap-detergent-plant-operations/equipmentType :soap-detergent-plant-operations/lastMaintenanceAt :soap-detergent-plant-operations/operationalStatus :soap-detergent-plant-operations/isCalibrated])
+    (:invariant "If offSpecRate exceeds 0.05 the batch must be flagged for review before shipment dispatch.")
+    (:meaning "quality-gate"))
+
+  (class :soap-detergent-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/scheduleId :soap-detergent-plant-operations/scheduledAt :soap-detergent-plant-operations/completedAt :soap-detergent-plant-operations/maintenanceType :soap-detergent-plant-operations/isOverdue])
+    (:invariant "Any batch containing a registered fragrance allergen must have a corresponding materials-safety concern logged.")
+    (:meaning "materials-safety-constraint"))
+
+  (class :soap-detergent-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/concernId :soap-detergent-plant-operations/severity :soap-detergent-plant-operations/category :soap-detergent-plant-operations/reportedAt :soap-detergent-plant-operations/resolvedAt :soap-detergent-plant-operations/isResolved])
+    (:invariant "Every state transition in the plant operations StateGraph must produce exactly one append-only ledger entry.")
+    (:meaning "audit-integrity"))
+
+  (class :soap-detergent-plant-operations/OutboundShipment
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/shipmentId :soap-detergent-plant-operations/destination :soap-detergent-plant-operations/totalWeightKg :soap-detergent-plant-operations/shippedAt :soap-detergent-plant-operations/isDelivered])
+    (:invariant "A production batch cannot start on equipment where isCalibrated is false.")
+    (:meaning "operational-readiness"))
+
+  (class :soap-detergent-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:soap-detergent-plant-operations/DomainGovernedArtifact])
+    (:primary-key :soap-detergent-plant-operations/entityId)
+    (:required [:soap-detergent-plant-operations/entityId :soap-detergent-plant-operations/entryId :soap-detergent-plant-operations/eventType :soap-detergent-plant-operations/actorId :soap-detergent-plant-operations/occurredAt :soap-detergent-plant-operations/payloadHash])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only immutable record of a governance or operational event in the plant operations system."))
+
+  (relation :soap-detergent-plant-operations/batchProducedOnEquipment
+    (:from :soap-detergent-plant-operations/ProductionBatch)
+    (:to :soap-detergent-plant-operations/ManufacturingEquipment)
+    (:foreign-key :soap-detergent-plant-operations/entityId))
+
+  (relation :soap-detergent-plant-operations/equipmentHasMaintenance
+    (:from :soap-detergent-plant-operations/ManufacturingEquipment)
+    (:to :soap-detergent-plant-operations/MaintenanceSchedule)
+    (:foreign-key :soap-detergent-plant-operations/entityId))
+
+  (relation :soap-detergent-plant-operations/batchTriggeredSafetyConcern
+    (:from :soap-detergent-plant-operations/ProductionBatch)
+    (:to :soap-detergent-plant-operations/SafetyConcern)
+    (:foreign-key :soap-detergent-plant-operations/entityId))
+
+  (relation :soap-detergent-plant-operations/batchShippedInShipment
+    (:from :soap-detergent-plant-operations/ProductionBatch)
+    (:to :soap-detergent-plant-operations/OutboundShipment)
+    (:foreign-key :soap-detergent-plant-operations/entityId))
+
+  (relation :soap-detergent-plant-operations/eventRecordedInLedger
+    (:from :soap-detergent-plant-operations/ProductionBatch)
+    (:to :soap-detergent-plant-operations/AuditLedgerEntry)
+    (:foreign-key :soap-detergent-plant-operations/entityId))
+
+  (action :soap-detergent-plant-operations/log-production-batch
+    (:target :soap-detergent-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new production batch record with product type, weight, off-spec rate, and fragrance allergen data."))
+
+  (action :soap-detergent-plant-operations/schedule-equipment-maintenance
+    (:target :soap-detergent-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a maintenance schedule entry for a piece of manufacturing equipment."))
+
+  (action :soap-detergent-plant-operations/flag-safety-concern
+    (:target :soap-detergent-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise a new safety concern with severity and category classification for investigation."))
+
+  (action :soap-detergent-plant-operations/dispatch-outbound-shipment
+    (:target :soap-detergent-plant-operations/OutboundShipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record the dispatch of a finished product shipment to its destination."))
+
+  (action :soap-detergent-plant-operations/append-audit-ledger-entry
+    (:target :soap-detergent-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable entry to the append-only audit ledger for governance traceability."))
+
+)
